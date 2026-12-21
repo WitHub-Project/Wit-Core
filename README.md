@@ -19,13 +19,19 @@ embed と speech は、寄り添いノートの `packages/ml`（25ee943）から
 
 ## 入れ方
 
-まだ公開していない。公開後は GitHub Packages から取り込む。使う側の `.npmrc` に次の行を置き、読み取り権限（`read:packages`）のあるトークンで認証する。
+GitHub Packages にはまだ公開していない。それまでは、まとめたファイル（tgz）をアプリのリポジトリに入れて使う。トークンは要らない。
+
+1. このリポジトリで `pnpm build && pnpm pack` を行う（`withub-project-witcore-<版>.tgz` ができる）
+2. アプリの `vendor/` に置き、`package.json` に `"@withub-project/witcore": "file:vendor/withub-project-witcore-0.2.0.tgz"` と書く
+3. アプリで `pnpm install` する。版を上げるときは、ファイルを差し替えて同じことをする（中身を変えたら、必ず版も変える）
+
+公開後は GitHub Packages から取り込む。使う側の `.npmrc` に次の行を置き、読み取り権限（`read:packages`）のあるトークンで認証する。
 
 ```ini
 @withub-project:registry=https://npm.pkg.github.com
 ```
 
-`package.json` には版をそのまま書く（`"@withub-project/witcore": "0.2.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
+このときは `package.json` に版をそのまま書く（`"@withub-project/witcore": "0.2.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
 
 embed か speech を使うアプリは、`onnxruntime-web` も入れる（scoring だけなら要らない）。
 
