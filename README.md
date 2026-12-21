@@ -129,7 +129,7 @@ engine.dispose();
 - 音声のバッファは `stop` の中でゼロで埋める。onnxruntime-web の中のメモリと、`audio` が渡した元の配列には手を付けない
 - `hints` と `lowMemory` は受け取るだけで、今は効かない。`lowMemory` でも約160MBのモデルを読むので、メモリの少ない端末で使うかはアプリが決める
 
-聞き続ける・話し手で分けるなど、押して話す形に合わないアプリは、部品（`SileroVad`・`Segmenter`・`TransducerAsr`）を直接組み合わせる。使い方は寄り添いノートの `packages/ml` と同じ。違うのは、`Segmenter` が渡された窓を使い終わるとゼロで埋めること（窓を後でも使うなら写しを渡す）と、`release` が Promise を返すこと。
+聞き続ける・話し手で分けるなど、押して話す形に合わないアプリは、部品（`SileroVad`・`Segmenter`・`TransducerAsr`）を直接組み合わせる。組み合わせ方の例は、寄り添いノートの `apps/web/src/workers/ai.worker.ts`。`Segmenter` は、渡された窓を使い終わるとゼロで埋める（窓を後でも使うなら写しを渡す）。
 
 ## 乱数の方式
 
