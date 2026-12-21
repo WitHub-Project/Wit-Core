@@ -10,21 +10,33 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
 const expected = {
-  './speech': ['createSpeechEngine', 'NotImplementedError'],
-  './embed': ['createEmbedder', 'NotImplementedError'],
-  './embed/node': ['createEmbedder', 'NotImplementedError'],
+  './speech': [
+    'createSpeechEngine',
+    'speechModels',
+    'DEFAULT_SEGMENTER',
+    'Segmenter',
+    'SileroVad',
+    'TransducerAsr',
+    'VAD_WINDOW',
+  ],
+  './embed': ['createEmbedder', 'embedModels'],
+  './embed/node': ['createEmbedder', 'embedModels'],
   './scoring': ['rank'],
 };
 assert.deepEqual(Object.keys(pkg.exports).sort(), Object.keys(expected).sort());
 
-/** file から読み込まれるファイルをたどり、外部のパッケージがないことも確かめる。 */
-function reachable(file, seen = new Set()) {
+/** 部品ごとの、読み込んでよい外部のパッケージ。onnxruntime-web はアプリから受け取るので、どこでも読み込まない。 */
+const externals = { embed: ['@huggingface/tokenizers'] };
+
+/** file から読み込まれるファイルをたどり、許していない外部のパッケージがないことも確かめる。 */
+function reachable(file, allowed, seen = new Set()) {
   if (seen.has(file)) return seen;
   seen.add(file);
   const source = readFileSync(file, 'utf8');
   for (const [, spec] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+    if (allowed.includes(spec)) continue;
     assert.ok(spec.startsWith('.'), `${relative(root, file)} が外部の ${spec} を読み込んでいる`);
-    reachable(resolve(dirname(file), spec), seen);
+    reachable(resolve(dirname(file), spec), allowed, seen);
   }
   return seen;
 }
@@ -37,7 +49,7 @@ for (const [entry, names] of Object.entries(expected)) {
   assert.deepEqual(Object.keys(mod).sort(), [...names].sort(), `${entry} の公開するもの`);
 
   const part = entry.split('/')[1];
-  for (const file of reachable(resolve(root, target.default))) {
+  for (const file of reachable(resolve(root, target.default), externals[part] ?? [])) {
     const dir = relative(resolve(root, 'dist'), file).split(/[\\/]/)[0];
     assert.ok(dir === part || dir === 'shared', `${entry} が ${dir} を読み込んでいる`);
   }

@@ -11,11 +11,11 @@
 | 入り口 | 内容 | 状態 |
 | --- | --- | --- |
 | `@withub-project/witcore/scoring` | 重み付きの採点、型ごとの上位の選択、理由の要素、seed 付き乱数 | 初版あり |
-| `@withub-project/witcore/embed` | 文の埋め込みと類似度（ブラウザ・Worker） | **未実装**（型と枠だけ。EXT-03） |
-| `@withub-project/witcore/embed/node` | 同じ埋め込みを Node で動かす（学習・評価用） | **未実装**（型と枠だけ。EXT-03） |
-| `@withub-project/witcore/speech` | 発話区間の検出と、端末内認識／小型 Whisper の切り替え | **未実装**（型と枠だけ。EXT-04） |
+| `@withub-project/witcore/embed` | 文の埋め込みと類似度（ruri-v3-30m、256次元） | 初版あり |
+| `@withub-project/witcore/embed/node` | 同じものの Node 用の入り口（学習・評価用） | 初版あり |
+| `@withub-project/witcore/speech` | 発話区間の検出（Silero VAD）と文字起こし（ReazonSpeech k2 v2） | 初版あり。ブラウザの端末内認識との切り替えは**未実装** |
 
-未実装の部品は、呼ぶと `NotImplementedError` になる（Promise を返すものは reject、ほかは throw）。EXT-xx は Village Log の `docs/PLAN.md` のタスク番号。
+embed と speech は、寄り添いノートの `packages/ml`（25ee943）から移した。同じ入力に同じ結果を返す。EXT-xx は Village Log の `docs/PLAN.md` のタスク番号。
 
 ## 入れ方
 
@@ -25,7 +25,9 @@
 @withub-project:registry=https://npm.pkg.github.com
 ```
 
-`package.json` には版をそのまま書く（`"@withub-project/witcore": "0.1.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
+`package.json` には版をそのまま書く（`"@withub-project/witcore": "0.2.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
+
+embed か speech を使うアプリは、`onnxruntime-web` も入れる（scoring だけなら要らない）。
 
 ## 使い方
 
@@ -55,28 +57,73 @@ const picked = rank(
 - `groupBy` は、`group` に何を入れたかを示す名前。計算には使わない
 - 点が有限の数にならないとき、`perGroup`・`total` が0以上の整数か `Infinity` でないときは `RangeError`
 
-### embed（未実装）
+### モデルの渡し方（embed・speech）
+
+witcore は通信しない。実行環境（`ort`）と、モデルの中身を返す関数（`loadModel`）をアプリが渡す。
+
+```ts
+import * as ort from 'onnxruntime-web/wasm'; // Node では 'onnxruntime-web'
+import type { LoadModel } from '@withub-project/witcore/embed';
+
+ort.env.wasm.numThreads = 1; // スレッド数などはアプリが決める
+
+// 例: 自分の配信元の /models/ に置いたものを使う。端末への保存もここで行う
+const loadModel: LoadModel = async (file) => {
+  const res = await fetch(`/models/${file.path}`);
+  if (!res.ok) throw new Error(`${file.id} を取得できない`);
+  return res.arrayBuffer();
+};
+```
+
+- 使うファイルの一覧は `embedModels`・`speechModels`（置き場所・出どころの URL・大きさ・SHA-256・ライセンス）。配信の準備や、取得の進み具合の表示に使う
+- `init` は、渡された中身の SHA-256 を確かめる。一覧と違えば reject する
+
+| モデル | 使う部品 | 大きさ | ライセンス |
+| --- | --- | --- | --- |
+| ruri-v3-30m（量子化 ONNX）とトークナイザー | embed | 44MB | Apache-2.0 |
+| ReazonSpeech k2 v2（int8） | speech | 160MB | Apache-2.0 |
+| Silero VAD v6.3 | speech | 1MB | MIT |
+
+### embed
 
 ```ts
 import { createEmbedder } from '@withub-project/witcore/embed'; // Node では '…/embed/node'
 
-const embedder = createEmbedder();
-await embedder.init({ tier: 'standard' }); // 今は NotImplementedError。メモリの少ない端末では 'light'
+const embedder = createEmbedder({ ort, loadModel });
+const { modelVersion, dim } = await embedder.init({ tier: 'standard' }); // dim は 256
 const [a, b] = await embedder.embed(['おはよう', 'おはようございます']);
 embedder.similarity(a, b); // コサイン類似度
 ```
 
-### speech（未実装）
+- ベクトルは長さ1にそろえてある。作り置きするときは `modelVersion` も一緒に保存し、変わったら作り直す
+- 128トークンより長い文は、後ろを切って計算する
+- モデルは1つだけなので、`tier` が `light` でも `standard` と同じものを使う
+
+### speech
 
 ```ts
 import { createSpeechEngine } from '@withub-project/witcore/speech';
 
-const engine = createSpeechEngine();
-await engine.init({ lang: 'ja-JP', hints: ['認識を助ける語'] }); // 今は NotImplementedError
-engine.start((segment) => console.log(segment.text)); // ボタンを押したとき
-const final = await engine.stop(); // 離したとき。聞き取れなければ null
+const engine = createSpeechEngine({
+  ort,
+  loadModel,
+  audio: {
+    start: (onFrame) => startCapture(onFrame), // アプリが作る。16kHz・モノラル・[-1,1] の Float32Array を渡す
+    stop: () => stopCapture(),
+  },
+});
+await engine.init({ lang: 'ja-JP' }); // { mode: 'reazonspeech', modelVersion }
+engine.start((segment) => console.log(segment.text)); // ボタンを押したとき。無音で区切れるたびに呼ばれる
+const final = await engine.stop(); // 離したとき。全体をつないだもの。聞き取れなければ null
 engine.dispose();
 ```
+
+- マイクの取り込み（許可・AudioWorklet・16kHz への変換）は入っていない。`audio` として渡す
+- 録音や認識の失敗は、`stop` の reject で伝わる
+- 音声のバッファは `stop` の中でゼロで埋める。onnxruntime-web の中のメモリと、`audio` が渡した元の配列には手を付けない
+- `hints` と `lowMemory` は受け取るだけで、今は効かない。`lowMemory` でも約160MBのモデルを読むので、メモリの少ない端末で使うかはアプリが決める
+
+聞き続ける・話し手で分けるなど、押して話す形に合わないアプリは、部品（`SileroVad`・`Segmenter`・`TransducerAsr`）を直接組み合わせる。使い方は寄り添いノートの `packages/ml` と同じ。違うのは、`Segmenter` が渡された窓を使い終わるとゼロで埋めること（窓を後でも使うなら写しを渡す）と、`release` が Promise を返すこと。
 
 ## 乱数の方式
 
@@ -119,12 +166,14 @@ Node 24 と pnpm を使う（版は `.nvmrc` と `package.json` の `packageMana
 | `pnpm lint` / `pnpm lint:fix` | ESLint と Prettier |
 | `pnpm typecheck` | 型の検査 |
 | `pnpm test` | 単体テストと契約テスト |
+| `pnpm models:fetch` | 本物のモデル（約205MB）を `.cache/models` に取得する |
 | `pnpm build` | `dist/` に ESM と型定義を出し、入り口を確かめる |
 
 - 依存の版は固定する（`.npmrc` の `save-exact=true` を崩さない）
-- `src/` では通信の API（`fetch` など）を lint で禁じている。モデルの取得（EXT-03・EXT-04）で必要になったら、取得だけを行うファイルに限って外す
+- `src/` では通信の API（`fetch` など）を lint で禁じている
 - `src/scoring/` では、環境や実行ごとに結果が変わるもの（`Math.random`・`Date.now`・`localeCompare`）も禁じている
-- `tests/contract/scoring.contract.ts` は Village Log の契約テストの写し。embed・speech の契約テストは、本物を入れるときに加える
+- `tests/contract/*.contract.ts` は Village Log の契約テストの写し
+- `tests/models/` は本物のモデルを使うテスト。モデルを取得していなければ飛ばす（**CI では飛ばされる**ので、embed・speech を変えたら手元で動かす）。音声の分は、先に `node scripts/make-test-audio.mjs`（Windows の日本語の音声合成が要る）で音を作る
 
 ### 公開
 

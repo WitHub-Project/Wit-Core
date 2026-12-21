@@ -1,6 +1,6 @@
 {
   "name": "@withub-project/witcore",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "端末の中だけで動く音声認識・文の埋め込み・採点の共通ライブラリ",
   "license": "UNLICENSED",
   "repository": {
@@ -46,16 +46,29 @@
     "lint": "eslint . && prettier --check .",
     "lint:fix": "eslint . --fix && prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "models:fetch": "node scripts/fetch-models.mjs"
+  },
+  "peerDependencies": {
+    "onnxruntime-web": "^1.31.1"
+  },
+  "peerDependenciesMeta": {
+    "onnxruntime-web": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
+    "onnxruntime-web": "1.31.1",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "0.2.0"
   }
 }
