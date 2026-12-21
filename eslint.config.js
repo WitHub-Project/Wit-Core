@@ -12,7 +12,7 @@ const networkGlobals = [
   'EventSource',
   'RTCPeerConnection',
   'navigator',
-].map((name) => ({ name, message: '端末の外へ送るコードを入れない（README「守ること」）' }));
+].map((name) => ({ name, message: '端末の外へ送るコードを入れない（README の冒頭）' }));
 
 /** 環境や実行ごとに結果が変わるもの。採点は同じ入力に同じ結果を返す。 */
 const nondeterministic = [
