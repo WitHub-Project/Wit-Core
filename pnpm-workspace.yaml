@@ -1,3 +1,6 @@
 # protobufjs（onnxruntime-web の依存）の postinstall は版の書き方を確かめるだけなので、動かさない
 allowBuilds:
   protobufjs: false
+# 公開から24時間たっていない版は入れない（pnpm の既定）。手元で動作を確かめたこの版だけを外す。2026-12-26 1:13 以降は消してよい
+minimumReleaseAgeExclude:
+  - chibi-runtime@0.6.0
