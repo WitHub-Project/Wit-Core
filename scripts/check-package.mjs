@@ -21,12 +21,21 @@ const expected = {
   ],
   './embed': ['createEmbedder', 'embedModels'],
   './embed/node': ['createEmbedder', 'embedModels'],
+  './chibi/asr': ['chibiAsrModels', 'loadChibiAsr'],
+  './chibi/tts': ['chibiTtsModels', 'loadChibiTts'],
+  './chibi/llm': ['chibiLlmModels', 'loadChibiLlm'],
   './scoring': ['rank'],
 };
 assert.deepEqual(Object.keys(pkg.exports).sort(), Object.keys(expected).sort());
 
-/** 部品ごとの、読み込んでよい外部のパッケージ。onnxruntime-web はアプリから受け取るので、どこでも読み込まない。 */
-const externals = { embed: ['@huggingface/tokenizers'] };
+/** 入り口ごとの、読み込んでよい外部のパッケージ。onnxruntime-web はアプリから受け取るので、どこでも読み込まない。 */
+const externals = {
+  './embed': ['@huggingface/tokenizers'],
+  './embed/node': ['@huggingface/tokenizers'],
+  './chibi/asr': ['chibi-runtime/asr'],
+  './chibi/tts': ['chibi-runtime/tts', 'chibi-runtime/yomi'],
+  './chibi/llm': ['chibi-runtime/llm'],
+};
 
 /** file から読み込まれるファイルをたどり、許していない外部のパッケージがないことも確かめる。 */
 function reachable(file, allowed, seen = new Set()) {
@@ -49,7 +58,7 @@ for (const [entry, names] of Object.entries(expected)) {
   assert.deepEqual(Object.keys(mod).sort(), [...names].sort(), `${entry} の公開するもの`);
 
   const part = entry.split('/')[1];
-  for (const file of reachable(resolve(root, target.default), externals[part] ?? [])) {
+  for (const file of reachable(resolve(root, target.default), externals[entry] ?? [])) {
     const dir = relative(resolve(root, 'dist'), file).split(/[\\/]/)[0];
     assert.ok(dir === part || dir === 'shared', `${entry} が ${dir} を読み込んでいる`);
   }

@@ -188,6 +188,9 @@ importers:
       '@huggingface/tokenizers':
         specifier: 0.2.0
         version: 0.2.0
+      chibi-runtime:
+        specifier: 0.6.0
+        version: 0.6.0
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -569,6 +572,10 @@ packages:
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
+
+  chibi-runtime@0.6.0:
+    resolution: {integrity: sha512-Y7bPuyvwW4ReMxMNdWCyQKnn+fEHuL43Sl+W5zuDqS4ImLdBP82xIVmSVvuURmpD+TANBw1+ijMLc8T5NgClaQ==}
+    engines: {node: '>=22'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -1396,6 +1403,8 @@ snapshots:
       qified: 0.13.4
 
   chai@6.3.0: {}
+
+  chibi-runtime@0.6.0: {}
 
   cross-spawn@7.1.2:
     dependencies:

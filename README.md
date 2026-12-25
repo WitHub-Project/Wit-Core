@@ -1,6 +1,6 @@
 # witcore
 
-端末の中だけで動く、音声認識・文の埋め込み・採点の共通ライブラリ（`@withub-project/witcore`）。Village Log と寄り添いノートで共有する。
+端末の中だけで動く、音声認識・読み上げ・会話・文の埋め込み・採点の共通ライブラリ（`@withub-project/witcore`）。Village Log と寄り添いノートで共有する。
 
 - **端末の外へ送らない。** 音声・テキスト・計算の結果を外へ送るコードも、外部の解析ツールも入れない
 - **特定のアプリの言葉を持たない。** 分類項目・辞書・採点の要素と重み・定型文は、アプリから引数で渡す
@@ -14,6 +14,9 @@
 | `@withub-project/witcore/embed` | 文の埋め込みと類似度（ruri-v3-30m、256次元） | 初版あり |
 | `@withub-project/witcore/embed/node` | 同じものの Node 用の入り口（学習・評価用） | 初版あり |
 | `@withub-project/witcore/speech` | 発話区間の検出（Silero VAD）と文字起こし（ReazonSpeech k2 v2） | 初版あり。ブラウザの端末内認識との切り替えは**未実装** |
+| `@withub-project/witcore/chibi/asr` | 軽い音声認識（chibi-asr） | 初版あり |
+| `@withub-project/witcore/chibi/tts` | 日本語の読み上げ（chibi-tts） | 初版あり |
+| `@withub-project/witcore/chibi/llm` | 人物になりきる小さな会話（chibi-llm） | 初版あり |
 
 embed と speech は、寄り添いノートの `packages/ml`（25ee943）から移した。同じ入力に同じ結果を返す。EXT-xx は Village Log の `docs/PLAN.md` のタスク番号。
 
@@ -22,7 +25,7 @@ embed と speech は、寄り添いノートの `packages/ml`（25ee943）から
 GitHub Packages にはまだ公開していない。それまでは、まとめたファイル（tgz）をアプリのリポジトリに入れて使う。トークンは要らない。
 
 1. このリポジトリで `pnpm build && pnpm pack` を行う（`withub-project-witcore-<版>.tgz` ができる）
-2. アプリの `vendor/` に置き、`package.json` に `"@withub-project/witcore": "file:vendor/withub-project-witcore-0.2.0.tgz"` と書く
+2. アプリの `vendor/` に置き、`package.json` に `"@withub-project/witcore": "file:vendor/withub-project-witcore-0.3.0.tgz"` と書く
 3. アプリで `pnpm install` する。版を上げるときは、ファイルを差し替えて同じことをする（中身を変えたら、必ず版も変える）
 
 公開後は GitHub Packages から取り込む。使う側の `.npmrc` に次の行を置き、読み取り権限（`read:packages`）のあるトークンで認証する。
@@ -31,9 +34,9 @@ GitHub Packages にはまだ公開していない。それまでは、まとめ�
 @withub-project:registry=https://npm.pkg.github.com
 ```
 
-このときは `package.json` に版をそのまま書く（`"@withub-project/witcore": "0.2.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
+このときは `package.json` に版をそのまま書く（`"@withub-project/witcore": "0.3.0"`。`^` `~` を付けない）。出力は ESM だけで、型定義が付く。
 
-embed か speech を使うアプリは、`onnxruntime-web` も入れる（scoring だけなら要らない）。
+embed か speech を使うアプリは、`onnxruntime-web` も入れる（scoring と chibi だけなら要らない）。
 
 ## 使い方
 
@@ -63,9 +66,9 @@ const picked = rank(
 - `groupBy` は、`group` に何を入れたかを示す名前。計算には使わない
 - 点が有限の数にならないとき、`perGroup`・`total` が0以上の整数か `Infinity` でないときは `RangeError`
 
-### モデルの渡し方（embed・speech）
+### モデルの渡し方（embed・speech・chibi）
 
-witcore は通信しない。実行環境（`ort`）と、モデルの中身を返す関数（`loadModel`）をアプリが渡す。
+witcore は通信しない。モデルの中身を返す関数（`loadModel`）をアプリが渡す。embed と speech には、実行環境（`ort`）も渡す。
 
 ```ts
 import * as ort from 'onnxruntime-web/wasm'; // Node では 'onnxruntime-web'
@@ -81,14 +84,17 @@ const loadModel: LoadModel = async (file) => {
 };
 ```
 
-- 使うファイルの一覧は `embedModels`・`speechModels`（置き場所・出どころの URL・大きさ・SHA-256・ライセンス）。配信の準備や、取得の進み具合の表示に使う
-- `init` は、渡された中身の SHA-256 を確かめる。一覧と違えば reject する
+- 使うファイルの一覧は `embedModels`・`speechModels`・`chibiAsrModels`・`chibiTtsModels`・`chibiLlmModels`（置き場所・出どころの URL・大きさ・SHA-256・ライセンス）。配信の準備や、取得の進み具合の表示に使う
+- `init`（chibi は `loadChibi…`）は、渡された中身の SHA-256 を確かめる。一覧と違えば reject する
 
 | モデル | 使う部品 | 大きさ | ライセンス |
 | --- | --- | --- | --- |
 | ruri-v3-30m（量子化 ONNX）とトークナイザー | embed | 44MB | Apache-2.0 |
 | ReazonSpeech k2 v2（int8） | speech | 160MB | Apache-2.0 |
 | Silero VAD v6.3 | speech | 1MB | MIT |
+| chibi-asr（int8） | chibi/asr | 30MB | Apache-2.0 |
+| chibi-tts（int4）と chibi-yomi（int4）、英単語の辞書 | chibi/tts | 10MB | Apache-2.0 |
+| chibi-llm（int8） | chibi/llm | 71MB | Apache-2.0 |
 
 ### embed
 
@@ -131,6 +137,88 @@ engine.dispose();
 
 聞き続ける・話し手で分けるなど、押して話す形に合わないアプリは、部品（`SileroVad`・`Segmenter`・`TransducerAsr`）を直接組み合わせる。組み合わせ方の例は、寄り添いノートの `apps/web/src/workers/ai.worker.ts`。`Segmenter` は、渡された窓を使い終わるとゼロで埋める（窓を後でも使うなら写しを渡す）。
 
+### chibi（音声認識・読み上げ・会話）
+
+[chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) の小さなモデルを使う。入り口は3つに分かれていて、使うものだけ読み込む。chibi-runtime は witcore と一緒に入る。`ort` は要らない。
+
+計算の間は呼んだスレッドが止まるので、Worker で動かす。次の2つのファイルで、3つとも使える（例は [Comlink](https://github.com/GoogleChromeLabs/comlink) を使う）。
+
+```ts
+// chibi.worker.ts
+import * as Comlink from 'comlink';
+import { loadChibiAsr, type LoadModel } from '@withub-project/witcore/chibi/asr';
+import { loadChibiLlm, type ChibiMessage } from '@withub-project/witcore/chibi/llm';
+import { loadChibiTts, type ChibiSpeakOptions } from '@withub-project/witcore/chibi/tts';
+
+const loadModel: LoadModel = async (file) => {
+  const res = await fetch(`/models/${file.path}`); // 試すだけなら file.url でもよい
+  if (!res.ok) throw new Error(`${file.id} を取得できない`);
+  return res.arrayBuffer();
+};
+
+// 初めて使うときに読み込む
+let asr: ReturnType<typeof loadChibiAsr> | undefined;
+let tts: ReturnType<typeof loadChibiTts> | undefined;
+let llm: ReturnType<typeof loadChibiLlm> | undefined;
+
+const api = {
+  async transcribe(samples: Float32Array) {
+    return (await (asr ??= loadChibiAsr({ loadModel }))).transcribe(samples);
+  },
+  async speak(text: string, options?: ChibiSpeakOptions) {
+    return (await (tts ??= loadChibiTts({ loadModel }))).speak(text, options);
+  },
+  async reply(card: string, messages: readonly ChibiMessage[]) {
+    return (await (llm ??= loadChibiLlm({ loadModel }))).reply(card, messages);
+  },
+};
+export type ChibiApi = typeof api;
+Comlink.expose(api);
+```
+
+```ts
+// 画面の側
+import * as Comlink from 'comlink';
+import type { ChibiApi } from './chibi.worker';
+
+const worker = new Worker(new URL('./chibi.worker.ts', import.meta.url), { type: 'module' });
+const chibi = Comlink.wrap<ChibiApi>(worker);
+
+const { text, kana, confidence } = await chibi.transcribe(samples); // 16kHz・モノラル・[-1,1]
+const { audio, sampleRate } = await chibi.speak('深津さん、こんにちは。', {
+  voice: 'mio', // 'mio' か 'yamato'
+  words: [['深津', "フカ'ツ"]], // 名前などの読み
+});
+const reply = await chibi.reply('名前はミオ、年齢は十九歳、一人称はわたし、口調はやわらかいくだけた口調。', [
+  { role: 'user', content: 'おはよう。' },
+]);
+
+// 声を鳴らす（ボタンを押すなど、利用者の操作の後で）
+const ctx = new AudioContext();
+const buffer = ctx.createBuffer(1, audio.length, sampleRate);
+buffer.copyToChannel(audio, 0);
+const source = ctx.createBufferSource();
+source.buffer = buffer;
+source.connect(ctx.destination);
+source.start();
+```
+
+- Vite では `worker: { format: 'es' }` が要る。CSP を付けるなら、`script-src` に `'wasm-unsafe-eval'`、`connect-src` に `'self'` を入れる（wasm を自分のサイトから読む）
+- 読み込みに失敗したら、控えた Promise（上の例の `asr` など）を捨ててから呼び直す
+- Node 24 でも動く。`loadModel` で `readFile` した中身を返す
+- どれも `modelVersion` を持つ。使い終わったら `release()` を呼ぶ。端末にメモリを返すには、Worker ごと終わらせる
+
+**chibi/asr**
+
+- `transcribe` は1つの発話（20秒まで）。マイクなど続く音は `listen()` を使う。`push(samples)` が話し終わった分と途中の文字を、`finish()` が残りを返す（発話区間の検出も chibi-asr が行うので、Silero VAD は要らない）
+- speech（ReazonSpeech）より小さく、読み込みが速いが、寄り添いノートの文では間違いが多かった（合成音声での文字誤り率 8.4% と 6.1%）。大事な発話の聞き取りには speech を使う
+- `confidence` は speech と目盛りが違う。しきい値は決め直す
+
+**chibi/llm**
+
+- 人物になりきって短く雑談するための、とても小さなモデル（約6,700万パラメータ）。事実や計算は間違える
+- 体や心の不調、緊急の相談には使わない。「胸が痛くて息が苦しい」に「疲れてるときにつらいね。今は座って休もう。」と返した
+
 ## 乱数の方式
 
 `rank` に seed を渡すと、点が同じ候補の順を乱数で決める。同じ候補・設定・seed なら、ブラウザ・Node・Worker のどこでも同じ結果になる。
@@ -172,14 +260,15 @@ Node 24 と pnpm を使う（版は `.nvmrc` と `package.json` の `packageMana
 | `pnpm lint` / `pnpm lint:fix` | ESLint と Prettier |
 | `pnpm typecheck` | 型の検査 |
 | `pnpm test` | 単体テストと契約テスト |
-| `pnpm models:fetch` | 本物のモデル（約205MB）を `.cache/models` に取得する |
+| `pnpm models:fetch` | 本物のモデル（約316MB）を `.cache/models` に取得する |
 | `pnpm build` | `dist/` に ESM と型定義を出し、入り口を確かめる |
 
 - 依存の版は固定する（`.npmrc` の `save-exact=true` を崩さない）
+- chibi-runtime を上げるときは、`src/chibi/models.ts` のモデルの版も合わせる（単体テストが食い違いを見張る）
 - `src/` では通信の API（`fetch` など）を lint で禁じている
 - `src/scoring/` では、環境や実行ごとに結果が変わるもの（`Math.random`・`Date.now`・`localeCompare`）も禁じている
 - `tests/contract/*.contract.ts` は Village Log の契約テストの写し
-- `tests/models/` は本物のモデルを使うテスト。モデルを取得していなければ飛ばす（**CI では飛ばされる**ので、embed・speech を変えたら手元で動かす）。音声の分は、先に `node scripts/make-test-audio.mjs`（Windows の日本語の音声合成が要る）で音を作る
+- `tests/models/` は本物のモデルを使うテスト。モデルを取得していなければ飛ばす（**CI では飛ばされる**ので、embed・speech・chibi を変えたら手元で動かす）。音声の分は、先に `node scripts/make-test-audio.mjs`（Windows の日本語の音声合成が要る）で音を作る
 
 ### 公開
 

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { chibiAsrModels, chibiLlmModels, chibiTtsModels } from '../src/chibi/models.ts';
 import { embedModels } from '../src/embed/models.ts';
 import { speechModels } from '../src/speech/models.ts';
 
@@ -23,4 +24,5 @@ async function get(file) {
   return `${file.id}: ${(bytes.length / 1e6).toFixed(1)}MB`;
 }
 
-for (const line of await Promise.all([...embedModels, ...speechModels].map(get))) console.log(line);
+const files = [...embedModels, ...speechModels, ...chibiAsrModels, ...chibiTtsModels, ...chibiLlmModels];
+for (const line of await Promise.all(files.map(get))) console.log(line);

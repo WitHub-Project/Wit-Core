@@ -1,7 +1,7 @@
 {
   "name": "@withub-project/witcore",
-  "version": "0.2.0",
-  "description": "端末の中だけで動く音声認識・文の埋め込み・採点の共通ライブラリ",
+  "version": "0.3.0",
+  "description": "端末の中だけで動く音声認識・読み上げ・会話・文の埋め込み・採点の共通ライブラリ",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -28,6 +28,18 @@
     "./embed/node": {
       "types": "./dist/embed/node.d.ts",
       "default": "./dist/embed/node.js"
+    },
+    "./chibi/asr": {
+      "types": "./dist/chibi/asr.d.ts",
+      "default": "./dist/chibi/asr.js"
+    },
+    "./chibi/tts": {
+      "types": "./dist/chibi/tts.d.ts",
+      "default": "./dist/chibi/tts.js"
+    },
+    "./chibi/llm": {
+      "types": "./dist/chibi/llm.d.ts",
+      "default": "./dist/chibi/llm.js"
     },
     "./scoring": {
       "types": "./dist/scoring/index.d.ts",
@@ -69,6 +81,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@huggingface/tokenizers": "0.2.0"
+    "@huggingface/tokenizers": "0.2.0",
+    "chibi-runtime": "0.6.0"
   }
 }
